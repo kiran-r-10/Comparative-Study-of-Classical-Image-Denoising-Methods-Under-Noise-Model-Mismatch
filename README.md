@@ -4,6 +4,8 @@ AWGN vs Poisson-Gaussian noise, evaluated on classical denoisers (mean/Gaussian,
 
 **Team:** Kiran R (2023113002), Roshan K (2023102061). See `WORK_SPLIT.md` for who owns what and `PROGRESS.md` for the current status.
 
+> **Taking over this project?** Read [`HANDOFF.md`](HANDOFF.md) first (status, to-do, gotchas).
+
 ## Setup
 
 ```bash
