@@ -1,4 +1,4 @@
-"""Smoke and behaviour tests for the Phase 1 denoisers (synthetic images only)."""
+"""Smoke and behaviour tests for all denoisers (synthetic images only)."""
 
 import numpy as np
 import pytest
@@ -24,7 +24,7 @@ def _test_image(n=64):
     return img.astype(np.float64)
 
 
-@pytest.mark.parametrize("method", PHASE1_METHODS)
+@pytest.mark.parametrize("method", METHODS)
 def test_output_contract(method):
     x = _test_image()
     z = add_awgn(x, 25 / 255, make_rng(0, method))
@@ -36,12 +36,13 @@ def test_output_contract(method):
     assert np.array_equal(z, z_copy), "input must not be modified"
 
 
-@pytest.mark.parametrize("method", PHASE1_METHODS)
+@pytest.mark.parametrize("method", METHODS)
 def test_params_none_equals_defaults(method):
     z = add_awgn(_test_image(), 0.05, make_rng(1, method))
     a = denoise(method, z)
     b = denoise(method, z, get_default_params(method))
-    assert np.array_equal(a, b)
+    # BM3D works in float32 internally and is not bit-reproducible run to run
+    assert np.allclose(a, b, atol=1e-5, rtol=0)
 
 
 @pytest.mark.parametrize("method", PHASE1_METHODS)
@@ -138,8 +139,8 @@ def test_rejects_non_2d_input():
         denoise("mean", np.zeros((4, 4, 3)), {})
 
 
-def test_phase2_methods_registered_but_not_implemented():
+def test_phase2_methods_are_registered_and_implemented():
     assert set(PHASE2_METHODS) <= set(METHODS)
     for m in PHASE2_METHODS:
-        with pytest.raises(NotImplementedError):
-            denoise(m, _test_image(), {})
+        assert denoise(m, _test_image(32), {}).shape == (32, 32)
+        assert isinstance(get_default_params(m), dict)

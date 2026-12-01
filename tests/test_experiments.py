@@ -198,16 +198,19 @@ def test_not_implemented_method_is_skipped_not_fatal(tmp_path, monkeypatch):
     assert sum("wavelet" in m for m in msgs) == 1   # one warning, not one per run
 
 
-def test_real_unimplemented_methods_do_not_crash(tmp_path):
+def test_phase2_methods_run_through_the_harness(tmp_path):
     out = tmp_path / "r.csv"
-    run_experiments(CFG, ["set12"], ["mean", "bm3d"], ["M0"], out, progress=False, overwrite=True,
-                    log=lambda *_: None)
-    assert "mean" in {r["method"] for r in _rows(out)}
+    s = run_experiments(CFG, ["set12"], ["mean", "wavelet", "nlm", "bm3d"], ["M0", "VST"], out,
+                        progress=False, overwrite=True, log=lambda *_: None)
+    rows = _rows(out)
+    assert {r["method"] for r in rows} == {"mean", "wavelet", "nlm", "bm3d"}
+    assert s["skipped_methods"] == set()
+    assert all(np.isfinite(float(r["psnr"])) for r in rows)
 
 
 # ---------------- parameter adapter ----------------
 @pytest.mark.parametrize("domain, rng", [("image", 1.0), ("gat", 2.5)])
-@pytest.mark.parametrize("method", ["mean", "gaussian", "median", "wiener"])
+@pytest.mark.parametrize("method", ["mean", "gaussian", "median", "wiener", "wavelet", "nlm", "bm3d"])
 @pytest.mark.parametrize("sigma", [5 / 255, 25 / 255, 1.0])
 def test_params_are_accepted_by_denoise(method, sigma, domain, rng):
     p = params_for(method, sigma, domain, data_range=rng)

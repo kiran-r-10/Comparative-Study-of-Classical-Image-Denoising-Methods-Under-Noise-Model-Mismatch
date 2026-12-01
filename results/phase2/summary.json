@@ -1,0 +1,49 @@
+{
+  "rows": 56784,
+  "images": 104,
+  "methods": [
+    "mean",
+    "gaussian",
+    "median",
+    "wiener",
+    "wavelet",
+    "nlm",
+    "bm3d"
+  ],
+  "mean_penalty_db": {
+    "gaussian": -0.023,
+    "mean": -0.021,
+    "wavelet": 0.024,
+    "nlm": 1.113,
+    "bm3d": 1.347,
+    "wiener": 1.747,
+    "median": 3.835
+  },
+  "worst_penalty_db": {
+    "gaussian": -0.008,
+    "mean": -0.006,
+    "wavelet": 0.102,
+    "nlm": 1.559,
+    "bm3d": 2.296,
+    "wiener": 2.315,
+    "median": 11.29
+  },
+  "vst_gain_db": {
+    "gaussian": -0.077,
+    "mean": -0.004,
+    "wavelet": -0.071,
+    "nlm": 0.982,
+    "bm3d": 1.168,
+    "wiener": 2.144,
+    "median": 0.157
+  },
+  "robustness_order": [
+    "gaussian",
+    "mean",
+    "wavelet",
+    "nlm",
+    "bm3d",
+    "wiener",
+    "median"
+  ]
+}

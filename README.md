@@ -27,32 +27,45 @@ jupyter notebook notebooks/02_phase1_denoisers_and_metrics.ipynb  # Part B: deno
 
 The sanity script writes `results/phase1_sanity_per_image.csv`, `results/phase1_sanity_summary.csv` and `results/phase1_sanity_table.md`. The integration test (`tests/test_integration.py`) is skipped automatically if Set12 is not in `data/`.
 
+## Results in one paragraph
+
+Full report: [`report/report.md`](report/report.md). On 104 images (Set12, Kodak24, BSD68), 7 methods and 56,784 paired runs: the mismatch penalty `PSNR(X0) - PSNR(MM-A)` (same noise variance, Gaussian vs Poisson-Gaussian) is **0 dB for mean, Gaussian and wavelet**, **1.1 / 1.35 / 1.75 dB for NLM / BM3D / Wiener** and up to **11 dB for the median filter** at peak 1. The GAT recovers almost all of it for Wiener (+2.1 dB), BM3D (+1.2 dB) and NLM (+1.0 dB), but cannot fix the median. **BM3D + VST is the best method in every regime.** Our matched-AWGN BM3D reproduces the published Set12/BSD68 numbers within 0.08 dB. Tables, figures and the decision guide: `results/phase2/` and `notebooks/04_phase2_analysis.ipynb`.
+
+![robustness ranking](results/phase2/figures/F6_robustness_ranking.png)
+
 ## Running experiments
 
-The harness (`run_experiments.py`, package `experiments/`) implements the arms of `report/mismatch_protocol.md`: `M0`, `X0`, `MM-A`, `MM-B`, `MM-C`, `VST`. Noise is drawn once per (image, noise setting, repeat) and shared by all methods and by MM-A/B/C/VST, so comparisons are paired. Methods that are not implemented yet (`wavelet`, `nlm`, `bm3d`) are skipped with a one-line warning and picked up automatically once Part B lands them.
+The harness (`run_experiments.py`, package `experiments/`) implements the arms of `report/mismatch_protocol.md`: `M0`, `X0`, `MM-A`, `MM-B`, `MM-C`, `VST`. Noise is drawn once per (image, noise setting, repeat) and shared by all methods and by MM-A/B/C/VST, so comparisons are paired. How `sigma_assumed` becomes denoiser parameters is the frozen policy `denoisers/policy.py::policy_params` (called through `experiments/params.py::params_for`).
 
-Quick check (Set12, first 3 images, the four implemented methods, default noise grid):
-
-```bash
-python run_experiments.py --datasets set12 --methods mean gaussian median wiener \
-    --arms M0 X0 MM-A MM-B MM-C VST --max-images 3 --repeats 1 --out results/phase2_quick.csv
-python run_experiments.py --preset quick --out results/phase2_quick.csv --overwrite   # smaller grid, same idea
-python run_experiments.py --preset quick --dry-run                                     # only count the runs
-```
-
-Full benchmark (all datasets, all methods, all arms; resumable):
+Quick check (Set12, 3 images, small grid, about a minute):
 
 ```bash
-python run_experiments.py --datasets set12 kodak24 bsd68 \
-    --methods mean gaussian median wiener wavelet nlm bm3d \
-    --arms M0 X0 MM-A MM-B MM-C VST --repeats 1 --out results/phase2_results.csv --resume
+python run_experiments.py --preset quick --out results/phase2_quick.csv --overwrite
+python run_experiments.py --preset quick --dry-run          # only count the runs
 ```
 
-Options: `--vst-inverse {closed_form,algebraic,exact}` (anything but `closed_form` renames the arm `VST-<inverse>`), `--seed`, `--config`, `--overwrite`. An existing output CSV is never replaced silently: pass `--resume` (skip rows already there) or `--overwrite`. The CSV is appended and flushed after every noise setting, so a crash loses at most one setting.
+Full benchmark: 56,784 runs, about 53 CPU-hours single-threaded (BM3D is 92 % of it). **Run it on Kaggle**, see [`kaggle/README.md`](kaggle/README.md): `kaggle/make_kernels.py` splits it into 4 parallel kernels of about 4 hours each. Locally it is resumable and can be sharded:
 
-The benchmark CSVs (`results/phase2_*.csv`) are git-ignored: regenerate them with the full command above (about 20 minutes for the four current methods on all three datasets), then explore them with `jupyter notebook notebooks/03_phase2_experiments.ipynb`.
+```bash
+python run_experiments.py --datasets set12 kodak24 bsd68 --out results/phase2_results.csv --resume
+python run_experiments.py --datasets set12 kodak24 bsd68 --shard 0/4 --out results/shards/main_0.csv   # one of 4 shards
+python -m experiments.merge results/phase2_results.csv results/shards/main_*.csv                         # join shards
+python run_experiments.py --datasets set12 --arms VST --vst-inverse exact --out results/shards/vst_exact.csv   # inverse ablation
+python run_experiments.py --datasets set12 --repeats 3 --out results/phase2_repeats.csv                       # variance check
+```
 
-Outputs: `<out>` has one row per (dataset, image, method, arm, noise setting, repeat) with columns `dataset, image, method, arm, noise_type, sigma_true, peak, sigma_read, sigma_assumed, repeat, seed, psnr, ssim, time_s, noisy_psnr` (`NaN` where a field does not apply); `<out>_estimates.csv` has the per-image sigma estimates (`sigma_eq`, `sigma_blind`, `sigma_read_only`) of each PG setting. How `sigma_assumed` becomes denoiser parameters lives in one function, `experiments/params.py::params_for`, whose rules are **temporary** until Part B's parameter policy is final.
+Options: `--methods`, `--arms`, `--max-images`, `--repeats`, `--vst-inverse {closed_form,algebraic,exact}` (anything but `closed_form` renames the arm `VST-<inverse>`), `--seed`, `--config`, `--shard K/N`, `--resume`, `--overwrite`. An existing output CSV is never replaced silently. The CSV is appended and flushed after every noise setting.
+
+Outputs: `<out>` has one row per (dataset, image, method, arm, noise setting, repeat) with columns `dataset, image, method, arm, noise_type, sigma_true, peak, sigma_read, sigma_assumed, repeat, seed, psnr, ssim, time_s, noisy_psnr` (`NaN` where a field does not apply); `<out>_estimates.csv` has the per-image sigma estimates (`sigma_eq`, `sigma_blind`, `sigma_read_only`) of each PG setting. The final benchmark CSVs are committed in `results/` so the analysis can be rerun without recomputing.
+
+## Analysis (Part B, Phase 2)
+
+```bash
+python -m analysis.tune_policy          # parameter policy: grid search on matched AWGN (Set12) -> results/policy_tuning*.{csv,md}
+python -m analysis.method_noise_study   # method-noise energy/structure statistics + figure (Set12)
+python -m analysis.phase2_report        # tables T1-T11, figures F1-F7, ranking, decision guide -> results/phase2/
+jupyter notebook notebooks/04_phase2_analysis.ipynb
+```
 
 ## Repo layout
 
@@ -62,14 +75,15 @@ Outputs: `<out>` has one row per (dataset, image, method, arm, noise setting, re
 | `utils/` | A | data loader, seeding, config loading |
 | `configs/` | A | experiment configuration (YAML) |
 | `data/` | A | datasets (not committed, see `data/README.md`) |
-| `denoisers/` | B | `api.py` (`denoise` entry point, default parameters), `spatial.py` (mean, Gaussian, median, Wiener) |
-| `metrics/` | B | `quality.py` (PSNR, SSIM), `method_noise.py`, `timing.py` |
-| `analysis/` | B | `sanity_check.py` (Phase 1); tables, plots and ranking come in Phase 2 |
-| `tests/` | A + B | statistical tests (A), denoiser, metric, sanity-script and integration tests (B) |
+| `denoisers/` | B | `api.py` (`denoise` entry point, defaults), `spatial.py` (mean, Gaussian, median, Wiener), `transform.py` (wavelet, NLM, BM3D), `policy.py` (frozen sigma -> parameters policy) |
+| `metrics/` | B | `quality.py` (PSNR, SSIM), `method_noise.py` (residual + energy/structure statistics), `timing.py` |
+| `analysis/` | B | `sanity_check.py` (Phase 1), `tune_policy.py`, `method_noise_study.py`, `phase2_report.py` (tables, plots, ranking, decision guide) |
+| `tests/` | A + B | statistical tests (A), denoiser, policy, metric, sanity-script and integration tests (B) |
+| `kaggle/` | both | scripts to run the heavy benchmark on Kaggle CPU kernels |
 | `notebooks/` | both | notebooks that call the modules and show results |
-| `results/` | both | generated CSVs and figures |
-| `report/` | both | final report |
-| `experiments/` | A | arms, `sigma_assumed` -> parameters adapter (`params.py`), runner (Phase 2) |
+| `results/` | both | benchmark CSVs, `phase2/` tables and figures, method-noise outputs |
+| `report/` | both | `report.md` (final report), `mismatch_protocol.md` |
+| `experiments/` | A | arms, `sigma_assumed` -> parameters adapter (`params.py`), runner, shard merge (Phase 2) |
 | `run_experiments.py` | A | experiment harness CLI (Phase 2) |
 
 ## Conventions (the shared interface contract)
@@ -94,14 +108,15 @@ sigma_blind(z) -> float                                        # rule B (estimat
 sigma_read_only(sigma_read, floor=1/255) -> float              # rule C
 
 # Part B provides (import from denoisers / metrics)
-denoise(method, z, params=None) -> x_hat   # method in {"mean","gaussian","median","wiener"} now;
-                                           # "wavelet","nlm","bm3d" are registered but raise NotImplementedError (Phase 2)
+denoise(method, z, params=None) -> x_hat   # mean, gaussian, median, wiener, wavelet, nlm, bm3d
+policy_params(method, sigma, domain="image", data_range=1.0) -> dict   # frozen parameter policy
 psnr(x, x_hat), ssim(x, x_hat)             # data_range = 1.0
 method_noise(z, x_hat)                     # residual z - x_hat
+method_noise_stats(x, z, x_hat) -> dict    # energy_ratio, noise_corr, edge_corr, signal_leak, ...
 timed(fn, *args, **kwargs) -> (result, seconds)
 ```
 
-## Denoisers (Part B, Phase 1)
+## Denoisers (Part B)
 
 ```python
 from noise import add_awgn
@@ -121,7 +136,12 @@ Default parameters (a caller overrides only what it needs; unknown keys raise `V
 | `mean` | `size=3`, `mode="reflect"` | box filter, `scipy.ndimage.uniform_filter` |
 | `gaussian` | `filter_sigma=1.0`, `mode="reflect"` | kernel std in **pixels**, not the noise level |
 | `median` | `size=3`, `mode="reflect"` | `scipy.ndimage.median_filter` |
-| `wiener` | `size=3`, `noise_sigma=None` | `scipy.signal.wiener`; `noise_sigma` is the noise std the filter *believes* (in $[0,1]$ units), `None` lets scipy estimate it. This is the knob the Phase 2 mismatch protocol will control. |
+| `wiener` | `size=3`, `noise_sigma=None` | `scipy.signal.wiener`; `noise_sigma` is the noise std the filter *believes* (in $[0,1]$ units), `None` lets scipy estimate it |
+| `wavelet` | `noise_sigma=None`, `wavelet="db4"`, `threshold_method="BayesShrink"`, `levels=None` | `skimage.restoration.denoise_wavelet`, soft thresholding |
+| `nlm` | `h=None` (= 0.8 `noise_sigma`), `noise_sigma=None`, `patch_size=5`, `patch_distance=6`, `fast_mode=True` | `skimage.restoration.denoise_nl_means` |
+| `bm3d` | `noise_sigma=None`, `profile="np"` | `bm3d.bm3d`, `noise_sigma` -> `sigma_psd` |
+
+`noise_sigma=None` means "estimate it blindly from z". In the experiments every parameter comes from the frozen policy `denoisers/policy.py` (tuned once on matched AWGN, Set12, levels 5-150/255; see the table in `report/report.md`, section 5).
 
 Window sizes must be odd positive integers. Policies that apply to every method:
 
@@ -143,8 +163,4 @@ PSNR in dB. The noisy-input PSNR matches the theoretical $-20\log_{10}(\sigma/25
 
 ## Status
 
-* Phase 1, Part A (noise module, GAT, statistical tests): done, see `notebooks/01_phase1_noise_and_gat.ipynb`.
-* Phase 1, Part B (mean, Gaussian, median and Wiener filters, PSNR/SSIM/method-noise/timing, Set12 sanity run, integration test): done, see `notebooks/02_phase1_denoisers_and_metrics.ipynb`.
-* Phase 2, Part A: sigma rules A/B/C, exact unbiased inverse GAT and the experiment harness are implemented and tested (see "Running experiments"); the full benchmark has been run for the four implemented methods (mean, Gaussian, median, Wiener): 32,448 rows over Set12, Kodak24 and BSD68, all six arms. Results and a presentation notebook: `notebooks/03_phase2_experiments.ipynb`. Wavelet, NLM and BM3D will be added with `--resume` once Part B implements them.
-* Phase 2, Part B (not started; Phase 2 parameter policy pending): wavelet, NLM and BM3D; parameter policy; method-noise statistics, tables, plots, robustness ranking and decision guide.
-* Details and open items: `PROGRESS.md` and `WORK_SPLIT.md`.
+**All phases done** (see `PROGRESS.md`): noise models, GAT and its three inverses, harness, seven denoisers, frozen parameter policy, method-noise statistics, full benchmark on Set12 + Kodak24 + BSD68 (56,784 runs), Set12 repeat and inverse-GAT studies, tables, figures, robustness ranking, decision guide and the final report (`report/report.md`).

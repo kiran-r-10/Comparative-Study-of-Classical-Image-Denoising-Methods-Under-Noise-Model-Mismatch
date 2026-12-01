@@ -9,5 +9,7 @@ PyWavelets>=1.4   # needed by skimage.restoration.estimate_sigma (sigma rule B)
 matplotlib>=3.7
 pytest>=7.0
 jupyter>=1.0
-# Part B (Roshan) needs this for BM3D:
+# BM3D denoiser (Part B):
 bm3d>=4.0
+# pandas .to_markdown() in the analysis scripts:
+tabulate>=0.9

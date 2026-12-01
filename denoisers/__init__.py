@@ -8,7 +8,9 @@ from .api import (
     denoise,
     get_default_params,
 )
+from .policy import policy_params
 from .spatial import gaussian_filter, mean_filter, median_filter, wiener_filter
+from .transform import bm3d_denoise, nlm_denoise, wavelet_denoise
 
 __all__ = [
     "denoise",
@@ -21,4 +23,8 @@ __all__ = [
     "gaussian_filter",
     "median_filter",
     "wiener_filter",
+    "wavelet_denoise",
+    "nlm_denoise",
+    "bm3d_denoise",
+    "policy_params",
 ]

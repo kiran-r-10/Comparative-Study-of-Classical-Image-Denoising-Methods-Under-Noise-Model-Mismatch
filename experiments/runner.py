@@ -61,6 +61,19 @@ def apply_preset(cfg, name):
     return merged
 
 
+def parse_shard(text):
+    """'K/N' -> (K, N) with 0 <= K < N; None stays None."""
+    if text is None:
+        return None
+    try:
+        k, n = (int(v) for v in str(text).split("/"))
+    except ValueError:
+        raise ValueError(f"shard must look like K/N, got {text!r}") from None
+    if n < 1 or not 0 <= k < n:
+        raise ValueError(f"shard K/N needs 0 <= K < N, got {text!r}")
+    return k, n
+
+
 def estimates_path(out):
     out = Path(out)
     return out.with_name(out.stem + "_estimates.csv")
@@ -149,7 +162,7 @@ def _cases_per_setting(setting, arms):
 # ----------------------------------------------------------------------------
 def run_experiments(cfg, datasets, methods, arms, out, max_images=None, repeats=1, seed=None,
                     vst_inverse="closed_form", resume=False, overwrite=False,
-                    dry_run=False, progress=True, log=print):
+                    dry_run=False, progress=True, log=print, shard=None):
     """Run the benchmark. Returns a dict with the counts (planned, written, skipped...)."""
     arms = list(arms)
     bad = [a for a in arms if a not in ARMS]
@@ -166,6 +179,9 @@ def run_experiments(cfg, datasets, methods, arms, out, max_images=None, repeats=
     for ds in datasets:
         try:
             images[ds] = load_images(ds, max_images, data_root)
+            if shard is not None:
+                k, n = shard
+                images[ds] = [im for i, im in enumerate(images[ds]) if i % n == k]
         except FileNotFoundError as err:
             log(f"[skip] dataset '{ds}': {err}")
             images[ds] = []

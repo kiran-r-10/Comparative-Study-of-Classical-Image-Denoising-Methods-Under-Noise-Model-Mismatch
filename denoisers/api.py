@@ -14,6 +14,15 @@ raise ``ValueError`` so that a typo can never silently run with defaults.
     gaussian    filter_sigma=1.0, mode="reflect"      (kernel std in pixels)
     median      size=3, mode="reflect"
     wiener      size=3, noise_sigma=None              (noise std, [0,1] units)
+    wavelet     noise_sigma=None, wavelet="db4", threshold_method="BayesShrink",
+                levels=None                           (soft thresholding)
+    nlm         h=None (-> 0.8*noise_sigma), noise_sigma=None, patch_size=5,
+                patch_distance=6, fast_mode=True
+    bm3d        noise_sigma=None, profile="np"        (noise_sigma -> sigma_psd)
+
+``noise_sigma=None`` means "estimate the noise std blindly from z" for every
+method that has the parameter.  How a *given* noise level becomes parameters
+(window sizes, h, thresholds) is the parameter policy in ``denoisers/policy.py``.
 
 Plus one parameter common to all methods:
 
@@ -25,13 +34,13 @@ Plus one parameter common to all methods:
                          inner call (the data are in the GAT domain, not in
                          [0, 1]) and clip only after the inverse GAT.
 
-Phase 2 methods ("wavelet", "nlm", "bm3d") are registered but not implemented
-yet and raise ``NotImplementedError``.
+All seven methods are implemented.
 """
 
 import numpy as np
 
 from .spatial import gaussian_filter, mean_filter, median_filter, wiener_filter
+from .transform import bm3d_denoise, nlm_denoise, wavelet_denoise
 
 PHASE1_METHODS = ("mean", "gaussian", "median", "wiener")
 PHASE2_METHODS = ("wavelet", "nlm", "bm3d")
@@ -42,6 +51,9 @@ _IMPLEMENTED = {
     "gaussian": gaussian_filter,
     "median": median_filter,
     "wiener": wiener_filter,
+    "wavelet": wavelet_denoise,
+    "nlm": nlm_denoise,
+    "bm3d": bm3d_denoise,
 }
 
 DEFAULT_PARAMS = {
@@ -49,14 +61,17 @@ DEFAULT_PARAMS = {
     "gaussian": {"filter_sigma": 1.0, "mode": "reflect"},
     "median": {"size": 3, "mode": "reflect"},
     "wiener": {"size": 3, "noise_sigma": None},
+    "wavelet": {"noise_sigma": None, "wavelet": "db4", "threshold_method": "BayesShrink",
+                "levels": None},
+    "nlm": {"h": None, "noise_sigma": None, "patch_size": 5, "patch_distance": 6,
+            "fast_mode": True},
+    "bm3d": {"noise_sigma": None, "profile": "np"},
 }
 
 
 def get_default_params(method):
     """Return a copy of the default parameter dict of ``method``."""
     _check_method(method)
-    if method in PHASE2_METHODS:
-        raise NotImplementedError(f"'{method}' is a Phase 2 method (not implemented yet)")
     return dict(DEFAULT_PARAMS[method])
 
 
@@ -79,8 +94,6 @@ def denoise(method, z, params=None):
     x_hat : float64 ndarray, same shape as ``z``.  ``z`` is never modified.
     """
     _check_method(method)
-    if method in PHASE2_METHODS:
-        raise NotImplementedError(f"'{method}' is a Phase 2 method (not implemented yet)")
 
     params = dict(params or {})
     clip = bool(params.pop("clip", True))

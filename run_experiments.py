@@ -11,7 +11,7 @@ import sys
 
 from denoisers import METHODS
 from experiments.arms import ARMS, VST_INVERSES
-from experiments.runner import apply_preset, run_experiments
+from experiments.runner import apply_preset, parse_shard, run_experiments
 from utils import load_config
 
 
@@ -30,6 +30,9 @@ def build_parser():
                    help="inverse GAT of the VST arm; anything but closed_form renames the arm VST-<inverse>")
     p.add_argument("--resume", action="store_true", help="skip rows already in the CSV")
     p.add_argument("--overwrite", action="store_true", help="replace an existing CSV instead of refusing")
+    p.add_argument("--shard", default=None, metavar="K/N",
+                   help="only images whose index i (per dataset) has i %% N == K; run N shards in "
+                        "parallel to separate CSVs and join them with `python -m experiments.merge`")
     p.add_argument("--dry-run", action="store_true", help="print the number of runs and exit")
     return p
 
@@ -51,6 +54,7 @@ def main(argv=None):
         resume=args.resume,
         overwrite=args.overwrite,
         dry_run=args.dry_run,
+        shard=parse_shard(args.shard),
     )
     if not args.dry_run:
         print(f"wrote {summary['written']} rows to {out}")
