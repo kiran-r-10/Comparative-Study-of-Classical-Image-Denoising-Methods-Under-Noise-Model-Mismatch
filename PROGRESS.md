@@ -35,10 +35,10 @@ Legend: `[x]` done and verified, `[~]` partial / needs follow-up, `[ ]` not star
 - [x] Noise grid confirmed: AWGN σ ∈ {15,25,50}/255; PG peak ∈ {1,2,5,10,30} × σ_r ∈ {0,5,10}/255
 - [x] Mismatch protocol: `report/mismatch_protocol.md`
 - [x] Parameter names for wavelet / NLM / BM3D: resolved. `experiments/params.py::params_for` now delegates to Part B's `denoisers.policy.policy_params`; the policy covers sigma up to 150/255 (sigma_eq reaches ~170/255 at peak 1)
-- [ ] Extra repeats: 3 repeats on Set12 (`results/phase2_repeats.csv`). Running on Kaggle (`denoising-mismatch-extras`)
+- [x] Extra repeats: 3 repeats on Set12 (`results/phase2_repeats.csv`, 19,656 rows, Kaggle). PSNR std 0.01-0.12 dB; per-method penalty / VST gain stable within 0.006 dB (T11)
 - [x] Noise-level estimation runs: `results/phase2_results_estimates.csv` (1,560 rows)
 - [x] Full benchmark, all 7 methods, Set12 + Kodak24 + BSD68: `results/phase2_results.csv` (56,784 rows = 104 images × 546, no duplicates, no NaN/inf). Run on 4 parallel Kaggle CPU kernels (`kaggle/`), ~4.2 h each; a single 12-hour kernel was not enough
-- [ ] VST inverse ablation on Set12 (algebraic, exact): running on Kaggle (`denoising-mismatch-extras`)
+- [x] VST inverse ablation on Set12 (`results/phase2_vst_ablation.csv`, Kaggle): exact = closed-form within 0.02 dB; algebraic -2.8 dB at peak 1 (T10, F7)
 - [x] Presentation notebook: `notebooks/03_phase2_experiments.ipynb`
 
 ## Part B: Denoisers, Evaluation & Analysis
@@ -57,14 +57,14 @@ Legend: `[x]` done and verified, `[~]` partial / needs follow-up, `[ ]` not star
 - [x] Two pipelines per method: direct and VST-mediated (`experiments/runner.py::vst_pipeline`, uses Part A's GAT)
 - [x] Parameter policy: `denoisers/policy.py`, tuned on matched AWGN only with `python -m analysis.tune_policy` (Set12, σ 5-150/255), then frozen. Table in `report/report.md` §5
 - [x] Method-noise statistics: `metrics/method_noise.py::method_noise_stats` (energy ratio, noise correlation, edge correlation, signal leak), tested
-- [ ] Method-noise study on Set12 (`python -m analysis.method_noise_study`): running on Kaggle (`denoising-mismatch-extras`)
+- [x] Method-noise study on Set12 (`results/method_noise_stats.csv`, `method_noise_summary.md`, `figures/method_noise_01.png`, Kaggle): report §7.5
 - [x] Tables and plots: `python -m analysis.phase2_report` → `results/phase2/tables` (T1-T9), `results/phase2/figures` (F1-F6), notebook `notebooks/04_phase2_analysis.ipynb`
 - [x] Robustness ranking and decision guide: T8, F6, `results/phase2/decision_guide.md`, `report/report.md` §8
 
 ## Shared
 
 - [x] Integration test: `tests/test_integration.py`, all 7 methods, AWGN + Poisson-Gaussian, direct + VST, method-noise statistics
-- [x] Report: `report/report.md` (A: §1-4, B: §5-8, joint: conclusion, limitations, cross-review). §7.5-7.6 to be filled when the extras kernel finishes
+- [x] Report: `report/report.md` (A: §1-4, B: §5-8, joint: conclusion, limitations, cross-review). §7.5-7.6 filled with the extras results
 - [x] README updated (results, Kaggle workflow, analysis commands, all 7 methods)
 - [x] Reproducibility: fresh clone + `pip install -r requirements.txt` + datasets → tests pass; `kaggle/` reruns the benchmark; `analysis.phase2_report` regenerates every table and figure from the committed CSVs
 

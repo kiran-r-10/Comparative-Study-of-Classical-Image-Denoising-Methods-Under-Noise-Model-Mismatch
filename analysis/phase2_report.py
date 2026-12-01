@@ -398,8 +398,14 @@ def f7_ablation(agg, fig_dir):
     plt = _plt()
     fig, ax = plt.subplots(figsize=(5, 3.2))
     names = {"VST": "closed-form", "VST-algebraic": "algebraic", "VST-exact": "exact unbiased"}
+    # closed-form and exact are almost identical: draw exact dashed with hollow markers on top
+    styles = {"VST": dict(ls="-", marker="o", mfc=None),
+              "VST-algebraic": dict(ls="-", marker="o", mfc=None),
+              "VST-exact": dict(ls="--", marker="s", mfc="none")}
     for i, c in enumerate([c for c in ("VST", "VST-algebraic", "VST-exact") if c in agg.columns]):
-        ax.plot(agg.index, agg[c], marker="o", ms=4, lw=2, color=PALETTE[i], label=names[c])
+        st = styles[c]
+        ax.plot(agg.index, agg[c], ls=st["ls"], marker=st["marker"], ms=5, lw=2, color=PALETTE[i],
+                mfc=st["mfc"] or PALETTE[i], label=names[c], zorder=3 + i)
     _log_peak_axis(ax, list(agg.index))
     _style(ax, xlabel="peak", ylabel="PSNR (dB)")
     ax.legend(frameon=False, fontsize=8)

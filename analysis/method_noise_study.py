@@ -104,8 +104,19 @@ def _figure(panels, image_name, fig_dir, methods):
                  f"(X0: AWGN of equal variance)", fontsize=10)
     fig.tight_layout()
     stem = Path(image_name).stem
-    fig.savefig(fig_dir / f"method_noise_{stem}.png", dpi=130)
+    path = fig_dir / f"method_noise_{stem}.png"
+    fig.savefig(path, dpi=130)
     plt.close(fig)
+    _to_gray(path)
+
+
+def _to_gray(path):
+    """The figure is grayscale: store it as 8-bit L (several times smaller than RGBA)."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return
+    Image.open(path).convert("L").save(path, optimize=True)
 
 
 def main(argv=None):

@@ -181,11 +181,41 @@ The blind estimate under-estimates the level (T9), which costs a further 1.0-1.4
 
 ### 7.5 Method noise (`results/method_noise_summary.md`, figure `results/figures/method_noise_01.png`)
 
-<!-- METHOD_NOISE_SECTION -->
+Method-noise statistics (section 6) for Set12, three settings (AWGN 25/255; PG peak 2 and peak 10 with read noise 5/255), arms M0, X0, MM-A and VST. Mean over the 12 images; the X0 / MM-A / VST columns are at PG peak 2.
+
+| Method | energy ratio X0 / MM-A / VST | mean of r (bias) X0 / MM-A / VST | signal leak X0 / MM-A / VST |
+|---|---|---|---|
+| mean | 1.01 / 1.01 / 1.02 | 0.000 / 0.000 / 0.004 | 0.039 / 0.039 / 0.039 |
+| Gaussian | 0.99 / 0.99 / 1.00 | 0.000 / 0.000 / 0.004 | 0.034 / 0.034 / 0.034 |
+| median | 1.02 / **1.13** / 1.11 | 0.000 / **0.103** / 0.032 | 0.043 / **0.125** / 0.112 |
+| Wiener | 0.87 / **0.75** / 1.01 | 0.000 / 0.005 / 0.003 | 0.053 / **0.097** / 0.039 |
+| wavelet | 0.97 / 0.97 / 0.98 | 0.000 / 0.001 / 0.002 | 0.059 / 0.060 / 0.061 |
+| NLM | 0.94 / **0.91** / 1.01 | 0.000 / 0.013 / 0.005 | 0.039 / 0.047 / 0.041 |
+| BM3D | 0.95 / **0.89** / 0.98 | 0.001 / 0.018 / 0.007 | 0.026 / 0.036 / 0.026 |
+
+The statistics explain the PSNR results mechanism by mechanism:
+
+* **Linear filters** (mean, Gaussian) and **BayesShrink** remove the same energy and leak the same signal under X0 and MM-A. Their method noise is the same whether the noise is Gaussian or Poisson-Gaussian, which is why their penalty is zero.
+* **Wiener, NLM and BM3D under mismatch remove too little noise.** Their energy ratio falls from 0.87-0.95 (X0) to 0.75-0.91 (MM-A). One global sigma_eq is too small for the bright, noisy regions, where the shot noise is larger, and the noise left there is what costs PSNR. The GAT restores the energy ratio to 0.98-1.01, and Wiener's signal leak drops from 0.097 to 0.039. This is the +1 to +2 dB VST gain of section 7.3.
+* **The median is biased.** Its residual has a mean of +0.103 (about 26 grey levels) at peak 2. The sample median of skewed Poisson noise lies below the mean, so the filter systematically darkens the image, and its signal leak is three times the X0 value. The GAT reduces the bias to 0.032 but does not remove it, because the median of the transformed noise is still not its mean. This is why the median's VST gain is only +0.16 dB.
+* **Pictures** (`results/figures/method_noise_01.png`, camera image, peak 2): under X0 the residuals look like uniform noise with faint edges. Under MM-A and VST the residual of every method shows the camera-man silhouette. That pattern is the signal-dependent *noise* itself (the dark coat has fewer photons, hence less noise), not removed signal. For the same reason the edge-correlation statistic is not comparable between X0 and PG settings, and we do not rank methods on it there. Only the median residual has a visibly shifted grey level, which is its bias.
+* At AWGN 25/255 (M0) the ordering matches the PSNR ranking: BM3D has the lowest signal leak (0.12) and the highest noise correlation (0.95), and the linear filters leak 0.25-0.26 with strong edge correlation (0.45-0.52, removed edges).
 
 ### 7.6 Inverse GAT ablation and repeat variance (T10, T11, F7)
 
-<!-- ABLATION_SECTION -->
+**Inverse GAT (T10, F7).** Set12, all PG settings and all 7 methods, VST pipeline with three inverses (mean PSNR, dB):
+
+| peak | closed-form (used) | algebraic | exact unbiased |
+|---|---|---|---|
+| 1 | 17.49 | 14.65 | 17.48 |
+| 2 | 19.75 | 17.28 | 19.75 |
+| 5 | 21.98 | 20.63 | 22.00 |
+| 10 | 23.48 | 22.88 | 23.49 |
+| 30 | 25.81 | 25.67 | 25.81 |
+
+The naive algebraic inverse is biased at low counts and loses 2.8 dB at peak 1 (0.14 dB at peak 30). The closed-form approximation of the exact unbiased inverse is within 0.02 dB of the exact inverse at every peak. This confirms the choice of the closed-form inverse for the main benchmark and agrees with Makitalo and Foi.
+
+**Repeat variance (T11).** Set12 was rerun with 3 independent noise draws (19,656 rows). The PSNR of a single image and arm varies by 0.01-0.12 dB across draws (std). The per-method mean penalty and VST gain vary by at most 0.006 dB across repeats, and repeat 0 matches the 3-repeat mean within 0.006 dB. For example, BM3D penalty 0.898 ± 0.004 dB, Wiener VST gain 1.938 ± 0.006 dB, median penalty 3.740 ± 0.004 dB. These are two to three orders of magnitude below the effects being compared, so a single repeat is sufficient for the main benchmark.
 
 ### 7.7 Runtime (T7, F5)
 
