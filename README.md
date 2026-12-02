@@ -2,9 +2,9 @@
 
 AWGN vs Poisson-Gaussian noise, evaluated on classical denoisers (mean/Gaussian, median, Wiener, wavelet, NLM, BM3D), with and without the Generalized Anscombe Transform (GAT).
 
-**Team:** Kiran R (2023113002), Roshan K (2023102061). See `WORK_SPLIT.md` for who owns what and `PROGRESS.md` for the current status.
+**Team:** Kiran R (2023113002), Roshan K (2023102061).
 
-> **Taking over this project?** Read [`HANDOFF.md`](HANDOFF.md) first (status, to-do, gotchas).
+**Status: complete.** All phases are done and the benchmark results are committed. The final report is [`report/report.pdf`](report/report.pdf).
 
 ## Setup
 
@@ -17,21 +17,33 @@ pip install -r requirements.txt
 
 Put the datasets in `data/` as described in `data/README.md` (Set12, Kodak24, BSD68, one folder each).
 
-## Run the Phase 1 checks
+## Run the checks
 
 ```bash
-python -m pytest                          # all tests (noise, GAT, loader, denoisers, metrics, integration)
-python -m analysis.sanity_check           # Part B sanity table on all of Set12, AWGN sigma = 15/25/50
+python -m pytest                          # all 232 tests (noise, GAT, loader, denoisers, metrics, policy, integration)
+python -m analysis.sanity_check           # sanity table on all of Set12, AWGN sigma = 15/25/50
 python -m analysis.sanity_check --max-images 4   # quick run
-jupyter notebook notebooks/01_phase1_noise_and_gat.ipynb          # Part A: noise + GAT
-jupyter notebook notebooks/02_phase1_denoisers_and_metrics.ipynb  # Part B: denoisers + metrics
+jupyter notebook notebooks/01_phase1_noise_and_gat.ipynb          # noise models + GAT
+jupyter notebook notebooks/02_phase1_denoisers_and_metrics.ipynb  # denoisers + metrics
+jupyter notebook notebooks/03_phase2_experiments.ipynb            # the experiment harness step by step
+jupyter notebook notebooks/04_phase2_analysis.ipynb               # results walkthrough
 ```
 
 The sanity script writes `results/phase1_sanity_per_image.csv`, `results/phase1_sanity_summary.csv` and `results/phase1_sanity_table.md`. The integration test (`tests/test_integration.py`) is skipped automatically if Set12 is not in `data/`.
 
-## Results in one paragraph
+## The report
 
-Full report: [`report/report.md`](report/report.md). On 104 images (Set12, Kodak24, BSD68), 7 methods and 56,784 paired runs: the mismatch penalty `PSNR(X0) - PSNR(MM-A)` (same noise variance, Gaussian vs Poisson-Gaussian) is **0 dB for mean, Gaussian and wavelet**, **1.1 / 1.35 / 1.75 dB for NLM / BM3D / Wiener** and up to **11 dB for the median filter** at peak 1. The GAT recovers almost all of it for Wiener (+2.1 dB), BM3D (+1.2 dB) and NLM (+1.0 dB), but cannot fix the median. **BM3D + VST is the best method in every regime.** Our matched-AWGN BM3D reproduces the published Set12/BSD68 numbers within 0.08 dB. Tables, figures and the decision guide: `results/phase2/` and `notebooks/04_phase2_analysis.ipynb`.
+The final report is written in [Typst](https://typst.app): `report/report.typ`, with figures in `report/figures/` and the bibliography in `report/refs.yml`. Build the PDF with
+
+```bash
+cd report && typst compile report.typ
+```
+
+(or use the Tinymist extension in VS Code). The tables and figures come from `python -m analysis.phase2_report`; do not edit numbers by hand. `report/report.md` is the Markdown version of the report.
+
+## Main Results
+
+On 104 images (Set12, Kodak24, BSD68), 7 methods and 56,784 paired runs: the mismatch penalty `PSNR(X0) - PSNR(MM-A)` (same noise variance, Gaussian vs Poisson-Gaussian) is **0 dB for mean, Gaussian and wavelet**, **1.1 / 1.35 / 1.75 dB for NLM / BM3D / Wiener** and up to **11 dB for the median filter** at peak 1. The GAT recovers almost all of it for Wiener (+2.1 dB), BM3D (+1.2 dB) and NLM (+1.0 dB), but cannot fix the median. **BM3D + VST is the best method in every regime.** Our matched-AWGN BM3D reproduces the published Set12/BSD68 numbers within 0.08 dB. Tables, figures and the decision guide: `results/phase2/` and `notebooks/04_phase2_analysis.ipynb`.
 
 ![robustness ranking](results/phase2/figures/F6_robustness_ranking.png)
 
@@ -60,7 +72,7 @@ Options: `--methods`, `--arms`, `--max-images`, `--repeats`, `--vst-inverse {clo
 
 Outputs: `<out>` has one row per (dataset, image, method, arm, noise setting, repeat) with columns `dataset, image, method, arm, noise_type, sigma_true, peak, sigma_read, sigma_assumed, repeat, seed, psnr, ssim, time_s, noisy_psnr` (`NaN` where a field does not apply); `<out>_estimates.csv` has the per-image sigma estimates (`sigma_eq`, `sigma_blind`, `sigma_read_only`) of each PG setting. The final benchmark CSVs are committed in `results/` so the analysis can be rerun without recomputing.
 
-## Analysis (Part B, Phase 2)
+## Analysis (Part B)
 
 ```bash
 python -m analysis.tune_policy          # parameter policy: grid search on matched AWGN (Set12) -> results/policy_tuning*.{csv,md}
@@ -79,14 +91,14 @@ jupyter notebook notebooks/04_phase2_analysis.ipynb
 | `data/` | A | datasets (not committed, see `data/README.md`) |
 | `denoisers/` | B | `api.py` (`denoise` entry point, defaults), `spatial.py` (mean, Gaussian, median, Wiener), `transform.py` (wavelet, NLM, BM3D), `policy.py` (frozen sigma -> parameters policy) |
 | `metrics/` | B | `quality.py` (PSNR, SSIM), `method_noise.py` (residual + energy/structure statistics), `timing.py` |
-| `analysis/` | B | `sanity_check.py` (Phase 1), `tune_policy.py`, `method_noise_study.py`, `phase2_report.py` (tables, plots, ranking, decision guide) |
+| `analysis/` | B | `sanity_check.py`, `tune_policy.py`, `method_noise_study.py`, `phase2_report.py` (tables, plots, ranking, decision guide) |
 | `tests/` | A + B | statistical tests (A), denoiser, policy, metric, sanity-script and integration tests (B) |
 | `kaggle/` | both | scripts to run the heavy benchmark on Kaggle CPU kernels |
 | `notebooks/` | both | notebooks that call the modules and show results |
 | `results/` | both | benchmark CSVs, `phase2/` tables and figures, method-noise outputs |
-| `report/` | both | `report.md` (final report), `mismatch_protocol.md` |
-| `experiments/` | A | arms, `sigma_assumed` -> parameters adapter (`params.py`), runner, shard merge (Phase 2) |
-| `run_experiments.py` | A | experiment harness CLI (Phase 2) |
+| `report/` | both | `report.typ` (final report, Typst) with `figures/` and `refs.yml`, `report.md` (Markdown version), `mismatch_protocol.md` |
+| `experiments/` | A | arms, `sigma_assumed` -> parameters adapter (`params.py`), runner, shard merge |
+| `run_experiments.py` | A | experiment harness CLI |
 
 ## Conventions (the shared interface contract)
 
@@ -143,26 +155,11 @@ Default parameters (a caller overrides only what it needs; unknown keys raise `V
 | `nlm` | `h=None` (= 0.8 `noise_sigma`), `noise_sigma=None`, `patch_size=5`, `patch_distance=6`, `fast_mode=True` | `skimage.restoration.denoise_nl_means` |
 | `bm3d` | `noise_sigma=None`, `profile="np"` | `bm3d.bm3d`, `noise_sigma` -> `sigma_psd` |
 
-`noise_sigma=None` means "estimate it blindly from z". In the experiments every parameter comes from the frozen policy `denoisers/policy.py` (tuned once on matched AWGN, Set12, levels 5-150/255; see the table in `report/report.md`, section 5).
+`noise_sigma=None` means "estimate it blindly from z". In the experiments every parameter comes from the frozen policy `denoisers/policy.py` (tuned once on matched AWGN, Set12, levels 5-150/255; see the policy table in `report/report.typ`, section 4).
 
 Window sizes must be odd positive integers. Policies that apply to every method:
 
 * **Borders:** all filters use reflect padding. `scipy.signal.wiener` zero-pads internally, so `wiener_filter` reflect-pads and crops itself to avoid darkened borders.
-* **Output clipping:** `denoise` clips the result to $[0, 1]$ by default (`clip=True`). The Phase 2 VST pipeline must pass `clip=False` for the inner call (data are in the GAT domain) and clip only after the inverse GAT.
+* **Output clipping:** `denoise` clips the result to $[0, 1]$ by default (`clip=True`). The VST pipeline must pass `clip=False` for the inner call (data are in the GAT domain) and clip only after the inverse GAT.
 * **Metrics:** PSNR and SSIM use `skimage.metrics` with `data_range=1.0` and skimage's default SSIM window. Runtime uses `time.perf_counter`.
 
-## Preliminary results (Phase 1 sanity check)
-
-Set12 (12 images), matched AWGN, mean over images. Parameters are the **fixed, untuned defaults** above, and Wiener is given the true $\sigma$, so this table is a sanity check and **not** a final method ranking. Mismatch and Poisson-Gaussian results come in Phase 2.
-
-| $\sigma$ (8-bit) | noisy | mean | gaussian | median | wiener |
-|---|---|---|---|---|---|
-| 15 | 24.61 | 27.52 | 27.67 | 27.80 | **29.52** |
-| 25 | 20.17 | 26.03 | **26.51** | 25.45 | 26.16 |
-| 50 | 14.15 | 22.41 | **23.37** | 21.07 | 21.36 |
-
-PSNR in dB. The noisy-input PSNR matches the theoretical $-20\log_{10}(\sigma/255)$ at every level.
-
-## Status
-
-**All phases done** (see `PROGRESS.md`): noise models, GAT and its three inverses, harness, seven denoisers, frozen parameter policy, method-noise statistics, full benchmark on Set12 + Kodak24 + BSD68 (56,784 runs), Set12 repeat and inverse-GAT studies, tables, figures, robustness ranking, decision guide and the final report (`report/report.md`).

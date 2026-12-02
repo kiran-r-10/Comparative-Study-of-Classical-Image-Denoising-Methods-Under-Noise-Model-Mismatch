@@ -1,0 +1,42 @@
+makitalo2013:
+  type: article
+  title: Optimal inversion of the generalized Anscombe transformation for Poisson-Gaussian noise
+  author: ["Mäkitalo, Markku", "Foi, Alessandro"]
+  date: 2013
+  parent: {type: periodical, title: IEEE Transactions on Image Processing, volume: 22, issue: 1}
+dabov2007:
+  type: article
+  title: Image denoising by sparse 3-D transform-domain collaborative filtering
+  author: ["Dabov, Kostadin", "Foi, Alessandro", "Katkovnik, Vladimir", "Egiazarian, Karen"]
+  date: 2007
+  parent: {type: periodical, title: IEEE Transactions on Image Processing, volume: 16, issue: 8}
+buades2005:
+  type: conference
+  title: A non-local algorithm for image denoising
+  author: ["Buades, Antoni", "Coll, Bartomeu", "Morel, Jean-Michel"]
+  date: 2005
+  parent: {type: proceedings, title: IEEE Conference on Computer Vision and Pattern Recognition (CVPR)}
+chang2000:
+  type: article
+  title: Adaptive wavelet thresholding for image denoising and compression
+  author: ["Chang, S. Grace", "Yu, Bin", "Vetterli, Martin"]
+  date: 2000
+  parent: {type: periodical, title: IEEE Transactions on Image Processing, volume: 9, issue: 9}
+donoho1994:
+  type: article
+  title: Ideal spatial adaptation by wavelet shrinkage
+  author: ["Donoho, David L.", "Johnstone, Iain M."]
+  date: 1994
+  parent: {type: periodical, title: Biometrika, volume: 81, issue: 3}
+zhang2017:
+  type: article
+  title: "Beyond a Gaussian denoiser: residual learning of deep CNN for image denoising"
+  author: ["Zhang, Kai", "Zuo, Wangmeng", "Chen, Yunjin", "Meng, Deyu", "Zhang, Lei"]
+  date: 2017
+  parent: {type: periodical, title: IEEE Transactions on Image Processing, volume: 26, issue: 7}
+makinen2020:
+  type: article
+  title: "Collaborative filtering of correlated noise: exact transform-domain variance for improved shrinkage and patch matching"
+  author: ["Mäkinen, Ymir", "Azzari, Lucio", "Foi, Alessandro"]
+  date: 2020
+  parent: {type: periodical, title: IEEE Transactions on Image Processing, volume: 29}

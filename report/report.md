@@ -14,18 +14,18 @@ Classical denoisers are designed and tuned for additive white Gaussian noise (AW
 
 ---
 
-## 1. Introduction *(Part A)*
+## 1. Introduction
 
 Image denoising methods are almost always derived, tuned and benchmarked under the AWGN model `z = x + n`, `n ~ N(0, sigma^2)`. Photon-limited imaging (low light, microscopy, astronomy, medical imaging, small smartphone sensors) does not follow this model. The number of photons hitting a pixel is Poisson distributed, so the noise variance grows with the signal, and the read-out electronics add a Gaussian component on top. The resulting Poisson-Gaussian noise is signal dependent and, at low counts, skewed.
 
 The question this project answers is: **how badly does an AWGN-designed classical denoiser fail on Poisson-Gaussian data, and which methods can be trusted?** Two practical remedies are compared:
 
-1. **Direct use** with a single "best" noise level (the model mismatch is ignored).
+1. **Direct use** with a single mean noise level.
 2. **Variance stabilisation (VST)**: apply the GAT so that the noise becomes approximately unit-variance Gaussian, denoise with the AWGN method, and invert the transform (Makitalo and Foi, 2013).
 
 The contribution is a controlled, paired study: every mismatched case has an AWGN twin with the same total noise variance, so the loss we report is caused by the *shape* of the noise and not by its strength.
 
-## 2. Methodology *(Part A)*
+## 2. Methodology
 
 **Data.** Set12 (12 grayscale 256x256 images; development and sanity checks), Kodak24 (24 images, converted to grayscale, 500x500 FFDNet crop; main benchmark) and BSD68 (68 grayscale images, 481x321; confirmation). Only clean images are used; all noise is synthesised, so the ground truth is exact. Images are float64 in [0, 1] (`utils/data_loader.py`).
 
@@ -52,7 +52,7 @@ with `sigma_eq = sqrt(alpha * mean(x) + sigma_r^2)`, the single global level tha
 
 **Scale.** 7 methods x 104 images x (3 + 15 x 5) cases = 56,784 runs, plus a 3-repeat run on Set12 and an inverse-GAT ablation on Set12. Runs were executed on Kaggle CPU kernels (`kaggle/`), sharded over images, and merged (`experiments/merge.py`); the merged file was checked for completeness (56,784 rows, 1,560 sigma estimates, no duplicates, no NaN/inf).
 
-## 3. Noise models *(Part A)*
+## 3. Noise models
 
 **AWGN:** `z = x + N(0, sigma^2)`, E[z] = x, Var(z) = sigma^2 everywhere.
 
@@ -65,7 +65,7 @@ The variance is affine in the signal: dark pixels are much less noisy than brigh
 
 **What the AWGN methods are told.** Rule A (oracle sigma_eq), rule B (`skimage.restoration.estimate_sigma`, the MAD of the finest diagonal wavelet band of z) and rule C (sigma_r, floored at 1/255). T9 shows that the blind estimate is 5-18 % *below* sigma_eq (ratio 0.82 at peak 1, 0.95 at peak 30): the MAD is a median-based estimator and, on heteroscedastic noise, it tracks the typical rather than the root-mean-square noise level. Rule C ignores shot noise and is off by a factor 3 to 170.
 
-## 4. The Generalized Anscombe Transform *(Part A)*
+## 4. The Generalized Anscombe Transform
 
 The GAT (`noise/gat.py`) stabilises the variance:
 
@@ -81,7 +81,7 @@ Tests (`tests/test_gat.py`) verify unit variance on flat patches (except at the 
 
 ---
 
-## 5. Denoisers and parameter policy *(Part B)*
+## 5. Denoisers and parameter policy
 
 All methods share one entry point `denoise(method, z, params)` (`denoisers/api.py`), reflect-padded borders, float64 output, and one clipping step.
 
@@ -107,13 +107,13 @@ All methods share one entry point `denoise(method, z, params)` (`denoisers/api.p
 
 Window sizes take the value of the nearest tuned level; kernel width and h/sigma are interpolated. For the wavelet, BayesShrink + db4 was best at every level up to 50/255 and is fixed (the sym8 default collapses at high sigma on 256x256 images). BM3D uses its own design rule sigma_psd = sigma.
 
-## 6. Metrics *(Part B)*
+## 6. Metrics
 
 * **PSNR** and **SSIM** (`skimage.metrics`, data range 1, default 7x7 SSIM window) against the clean image.
 * **Runtime** per call (`time.perf_counter`), measured on one Kaggle CPU thread.
 * **Method noise** r = z - x_hat (Buades, Coll, Morel) and its statistics (`metrics/method_noise.py`): energy ratio mean(r^2)/mean(n^2) (1 = removed exactly as much energy as the noise has), correlation with the true noise, *edge correlation* between the local energy of r and the clean-image gradient magnitude (structure removed with the noise) and *signal leak* = share of the method-noise energy that is estimation error.
 
-## 7. Results *(Part B)*
+## 7. Results
 
 ### 7.1 Matched AWGN baseline (T1, F1)
 
@@ -221,7 +221,7 @@ The naive algebraic inverse is biased at low counts and loses 2.8 dB at peak 1 (
 
 Mean seconds per call on one Kaggle CPU thread (Kodak24, 500x500, direct): mean 0.011, Gaussian 0.025, wavelet 0.061, Wiener 0.10, median 0.62, NLM 1.6, BM3D 30.7. The VST adds only the two element-wise transforms (+0.02-0.3 s). BM3D accounted for 49 of the 53 CPU-hours of the benchmark. (On a multi-core laptop, BM3D's internal threading brings it to about 2.6 s per Kodak image.)
 
-## 8. Decision guide *(Part B)*
+## 8. Decision guide
 
 Generated from the benchmark (`results/phase2/decision_guide.md`), PSNR averaged over all images and read-noise levels:
 
@@ -243,11 +243,11 @@ Generated from the benchmark (`results/phase2/decision_guide.md`), PSNR averaged
 
 ---
 
-## 9. Conclusion *(joint)*
+## 9. Conclusion
 
 Noise-model mismatch is not a uniform effect. It depends on *how* a method uses its noise-level parameter. Methods that only average linearly (mean, Gaussian) or threshold with a global rule (BayesShrink) are, to measurement precision, unaffected by the shape of Poisson-Gaussian noise once they know its average level. Methods that compare local statistics or patch distances with a global sigma (Wiener, NLM, BM3D) lose 1-2 dB, and the median filter, an order statistic, fails badly at low counts. The Generalized Anscombe Transform recovers almost all of the loss of the adaptive methods, but it is not a universal fix: it is useless for linear filters and cannot repair estimators that are biased by skewness. The single best practice is BM3D after a GAT computed from the calibrated sensor parameters.
 
-## 10. Limitations and future work *(joint)*
+## 10. Limitations and future work
 
 * **Oracle level.** The headline arm uses sigma_eq computed from the clean image, which isolates the noise shape but is not available in practice; MM-B quantifies the realistic case.
 * **Grayscale only.** Colour and cross-channel correlations (CBSD68) are left out to isolate the noise model.
@@ -257,7 +257,7 @@ Noise-model mismatch is not a uniform effect. It depends on *how* a method uses 
 * **One repeat** per setting in the main benchmark, justified by the Set12 repeat study (section 7.6).
 * **Runtime** numbers are single-threaded Kaggle CPU times and are only comparable among themselves.
 
-## 11. Cross-review *(joint)*
+## 11. Cross-review
 
 * **Part B reviewed Part A.** The harness pairs the noise correctly (one draw per image, setting and repeat, shared by MM-A/B/C and VST; X0 has its own reproducible stream). The GAT range passed to the policy uses only alpha and sigma_r, never the noisy data. The merged benchmark is complete (56,784 = 104 x 546 rows, 1,560 estimate rows, no duplicates or NaN). The design check holds: linear filters show zero mismatch penalty, as theory requires. The BM3D matched-AWGN numbers reproduce the literature within 0.08 dB.
 * **Part A reviewed Part B.** All seven methods go through one entry point with validated parameter names (unknown keys raise). The policy is tuned only on matched AWGN and frozen before any PG run. The VST call uses `clip=False` in the GAT domain and clips once after the inverse. The method-noise statistics are covered by unit tests (perfect denoiser: energy ratio 1, noise correlation 1, signal leak 0; over-smoothing: edge correlation > 0.3). The decision guide is generated from the CSV, not written by hand.
